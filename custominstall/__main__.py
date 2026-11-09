@@ -565,8 +565,11 @@ class CustomInstall:
                         if cia.tmd.save_size:
                             makedirs(join(temp_title_root, 'data'), exist_ok=True)
                         if is_dlc:
-                            # create the separate directories for every 256 contents
-                            for x in range(((len(cia.content_info) - 1) // 256) + 1):
+                            # create the separate directories for every 256 content indexes. This goes by the
+                            # highest index, not the number of contents: a DLC with some contents left out
+                            # (trimmed dumps) keeps its indexes, so 57 contents can still reach index 608
+                            highest_dlc_index = max((c.cindex for c in cia.content_info), default=0)
+                            for x in range((highest_dlc_index // 256) + 1):
                                 makedirs(join(temp_content_root, f'{x:08x}'), exist_ok=True)
 
                         # maybe this will be changed in the future

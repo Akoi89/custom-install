@@ -337,6 +337,25 @@ def test_install_replaces_existing_title(tmp_path, fake_tools):
     assert [d.name for d in os.scandir(sd) if d.name.startswith('ci-install-')] == []
 
 
+def test_trimmed_dlc_with_sparse_indexes_gets_every_content_folder(tmp_path, fake_tools):
+    # a DLC with only a few of its contents keeps their indexes: 4 contents, highest index 608
+    sd, id1_root = make_sd(tmp_path)
+    reader = FakeReader('0004008c00101200')
+    reader.content_info = [
+        SimpleNamespace(id=f'{i:08x}', cindex=i, size=len(reader.data), hash=sha256(reader.data).digest())
+        for i in (0, 16, 301, 608)
+    ]
+
+    installer = make_installer(sd, [reader], skip_contents=False)
+    result, _, _ = installer.start()
+
+    assert result['installed'] and not result['failed']
+    content = id1_root / 'title' / '0004008c' / '00101200' / 'content'
+    assert (content / '00000000' / '00000010.app').is_file()
+    assert (content / '00000001' / '0000012d.app').is_file()
+    assert (content / '00000002' / '00000260.app').is_file()
+
+
 def test_leftover_folders_are_reported_and_kept(tmp_path, fake_tools):
     sd, _ = make_sd(tmp_path)
     (sd / 'ci-install-old-0004000000012345-deadbeef').mkdir()
