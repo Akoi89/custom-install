@@ -76,7 +76,7 @@ SeedDB is checked in order of:
 ## custom-install-finalize
 custom-install-finalize installs a ticket, plus a seed if required. This is required for the title to appear and function.
 
-A title that already has a ticket keeps it. Since v1.8, if that ticket doesn't cover everything that was installed (an update that gained a manual, for example), a new one is added and the old one stays. If the check can't be done, it says so and skips the title, as 1.7 did.
+A title that already has a ticket keeps it. Since finalize 1.8, if that ticket doesn't cover everything that was installed (an update that gained a manual, for example), a new one is added and the old one stays. If the check can't be done, it says so and skips the title, as 1.7 did.
 
 This can be built as most 3DS homebrew projects [with devkitARM](https://www.3dbrew.org/wiki/Setting_up_Development_Environment).
 

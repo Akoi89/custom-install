@@ -30,7 +30,7 @@ Run $py @('-c', 'import struct, sys; sys.exit(struct.calcsize(''P'') != 8 and ''
 # cx_Freeze plus the package's dependencies, but not the package itself: setup-cxfreeze.py freezes this
 # working tree, and an installed copy would bring its pip metadata (with this folder's path) into the build
 Run $py @('-m', 'pip', 'install', '--upgrade', 'cx_Freeze==8.7.1', 'pyctr>=0.7.6,<0.9', 'events>=0.4',
-          'comtypes>=1.4.12', 'setuptools>=61.0.0')
+          'comtypes==1.4.17', 'setuptools>=61.0.0')
 # an older build script installed the package into this venv, so take it out if it's there
 Run $py @('-I', '-c', 'import importlib.metadata as m, subprocess, sys; names = {d.metadata[''Name''].lower() for d in m.distributions()}; ''custominstall'' in names and subprocess.check_call([sys.executable, ''-m'', ''pip'', ''uninstall'', ''-y'', ''-q'', ''custominstall''])')
 Run $py @('-m', 'pip', 'show', 'cx_Freeze')
