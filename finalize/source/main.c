@@ -261,6 +261,92 @@ Result check_title_exist(u64 title_id, u64 *ticket_ids, u32 ticket_ids_length,  
 	return ret;
 }
 
+// how many content infos are read at a time
+#define CONTENT_INFO_COUNT 64
+// content indexes are 16-bit
+#define MAX_CONTENT_COUNT 0x10000
+
+// gets the infos of the contents that are installed for a title, starting at offset
+// total is set to how many there are for the title, read to how many were put in infos
+Result list_installed_contents(u64 title_id, u32 offset, AM_ContentInfo *infos, u32 *total, u32 *read)
+{
+	Result res;
+	Handle *am_handle = amGetSessionHandle();
+	Handle am_net_handle = *am_handle;
+	Handle am_app_handle = 0;
+	bool is_dlc = (u32)(title_id >> 32) == 0x0004008C;
+	u32 count;
+
+	*total = 0;
+	*read = 0;
+
+	// the commands for DLC titles need another service than the one amInit uses
+	if (is_dlc)
+	{
+		res = srvGetServiceHandle(&am_app_handle, "am:app");
+		if (R_FAILED(res))
+			return res;
+		*am_handle = am_app_handle;
+		res = AMAPP_GetNumExistingDLCContentInfos(total, title_id, MEDIATYPE_SD);
+	}
+	else
+	{
+		res = AM_GetNumExistingContentInfos(total, title_id, MEDIATYPE_SD);
+	}
+
+	if (R_SUCCEEDED(res) && offset < *total)
+	{
+		count = *total - offset;
+		if (count > CONTENT_INFO_COUNT)
+			count = CONTENT_INFO_COUNT;
+
+		if (is_dlc)
+			res = AMAPP_ListExistingDLCContentInfos(read, infos, offset, count, title_id, MEDIATYPE_SD);
+		else
+			res = AM_ListExistingContentInfos(read, infos, offset, count, title_id, MEDIATYPE_SD);
+	}
+
+	if (is_dlc)
+	{
+		*am_handle = am_net_handle;
+		svcCloseHandle(am_app_handle);
+	}
+
+	return res;
+}
+
+// checks if the installed tickets give the right to use every content that is installed for a title
+// returns 1 if they do, 0 if at least one content isn't covered, or -1 if this couldn't be checked
+int check_title_rights(u64 title_id)
+{
+	static AM_ContentInfo infos[CONTENT_INFO_COUNT];
+	u32 total = 0;
+	u32 offset = 0;
+	u32 read = 0;
+	u8 has_rights = 0;
+
+	do
+	{
+		memset(infos, 0, sizeof(infos));
+		if (R_FAILED(list_installed_contents(title_id, offset, infos, &total, &read)))
+			return -1;
+		// a title can't have more contents than this, so anything above it isn't a real answer
+		if (total > MAX_CONTENT_COUNT || read == 0 || read > CONTENT_INFO_COUNT)
+			return -1;
+
+		for (u32 i = 0; i < read; i++)
+		{
+			if (R_FAILED(AM_CheckContentRights(&has_rights, title_id, infos[i].index)))
+				return -1;
+			if (!has_rights)
+				return 0;
+		}
+		offset += read;
+	} while (offset < total);
+
+	return 1;
+}
+
 // rewrites the file (version 3) with only the entries that failed
 int save_failed_cifinish(char* path, struct finish_db_entry_final *entries, int title_count, u32 failed_count)
 {
@@ -366,12 +452,26 @@ void finalize_install(void)
 	memcpy(&ticket_buf, basetik_bin, basetik_bin_size);
 
 	Result exist_res = 0;
+	int rights_res = 0;
+	bool old_ticket;
 
 	for (int i = 0; i < title_count; ++i)
 	{
 		exist_res = check_title_exist(entries[i].title_id, installed_ticket_ids, tickets_read, installed_title_ids, titles_read);
 
+		// a ticket from an older version of a title may not cover contents that were added later, like a manual
+		// using such a content fails with "The SD card was removed", so those titles still get a new ticket
+		// the old ticket is not removed, it may be one from the eShop
+		old_ticket = false;
 		if (R_SUCCEEDED(exist_res))
+		{
+			rights_res = check_title_rights(entries[i].title_id);
+			old_ticket = rights_res == 0;
+			if (rights_res < 0)
+				printf("Couldn't check the ticket of %016llx.\n", entries[i].title_id);
+		}
+
+		if (R_SUCCEEDED(exist_res) && !old_ticket)
 		{
 			printf("No need to finalize %016llx, skipping...\n", entries[i].title_id);
 
@@ -389,6 +489,8 @@ void finalize_install(void)
 		}
 
 		printf("Finalizing %016llx...\n", entries[i].title_id);
+		if (old_ticket)
+			printf("The old ticket doesn't cover all contents,\nadding a new one.\n");
 
 		ticket_buf.title_id_be = __builtin_bswap64(entries[i].title_id);
 
@@ -419,10 +521,19 @@ void finalize_install(void)
 			continue;
 		}
 
+		// running this again wouldn't help, so the title is not kept in the file
+		if (old_ticket && check_title_rights(entries[i].title_id) == 0)
+			printf("The new ticket didn't help.\nReinstall this title with FBI.\n");
+
 		if (entries[i].has_seed)
 		{
 			res = FSUSER_AddSeed(entries[i].title_id, entries[i].seed);
-			if (R_FAILED(res))
+			if (R_FAILED(res) && old_ticket)
+			{
+				// this title was finalized before, so the seed is probably already there, same as above
+				printf("Couldn't add seed (it may already exist): %08lx\n", res);
+			}
+			else if (R_FAILED(res))
 			{
 				printf("Failed to install seed: %08lx\n", res);
 				entries[i].failed = true;
@@ -473,7 +584,7 @@ int main(int argc, char* argv[])
 	gfxInitDefault();
 	consoleInit(GFX_TOP, NULL);
 
-	printf("custom-install-finalize v1.7\n");
+	printf("custom-install-finalize v1.8\n");
 
 	finalize_install();
 	// print this at the end in case it gets pushed off the screen
