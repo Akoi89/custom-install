@@ -13,9 +13,9 @@ What's different in this fork:
 - **The GUI doesn't get stuck with every button greyed out** after a wrong movable.sed or SD card. The command line gives a proper error and exit code instead of a Python crash.
 - **Clearer SD card errors.** It says when MSET9 is still set up instead of only failing to find a folder, stops before writing anything when other folders sit next to the console folder (save3ds_fuse could update the wrong one) and says which one to keep, and explains when save3ds_fuse can't be started (usually antivirus).
 - **custom-install-finalize keeps going** when one title fails, and keeps the unfinished ones in cifinish.bin so you can run it again.
-- **custom-install-finalize checks old tickets.** When an update that gained a manual was installed over a version without one, the old ticket stayed, and opening the manual could fail with "The SD card was removed". The bundled `custom-install-finalize.3dsx` is 1.8, which adds a new ticket in that case.
+- **custom-install-finalize checks old tickets.** Version 1.7 skipped any title that already had a ticket. If an update added a manual, the old ticket may not cover it, which is very likely why opening one failed with "The SD card was removed". The bundled `custom-install-finalize.3dsx` is now 1.8, which adds a new ticket in that case. The v2.1-fork4 downloads still have 1.7.
 
-Installs with v2.1-fork4 and custom-install-finalize 1.7 have worked on one real 3DS, an older model. The ticket check in 1.8 hasn't been tried on a real 3DS yet. Azahar can't list a title's contents, so I could only test it there with that one step faked. The PC side passes an automated test suite. If you try it, I'd like to hear how it went in this fork's issues.
+Installs with v2.1-fork4 have worked on one real 3DS, an older model. The ticket check in 1.8 was tried on the same console with one game update: it added the new ticket, and the manual that used to crash opened. The ticket check hasn't been tried with DLC on a real 3DS. The PC side passes an automated test suite. If you try it, I'd like to hear how it went in this fork's issues.
 
 The pip commands below install this fork, not the original.
 
@@ -37,8 +37,8 @@ Put `boot9.bin`, `seeddb.bin` and `movable.sed` in the same folder as `ci-gui.ex
 
 1. [Dump boot9.bin and movable.sed](https://ihaveamac.github.io/dump.html) from a 3DS system.
 2. Install the packages:
-  * Windows: `py -3 -m pip install --user --upgrade https://github.com/Akoi89/custom-install/archive/refs/heads/fix/install-safety.zip`
-  * macOS/Linux: `python3 -m pip install --user --upgrade https://github.com/Akoi89/custom-install/archive/refs/heads/fix/install-safety.zip`
+  * Windows: `py -3 -m pip install --user --upgrade --force-reinstall https://github.com/Akoi89/custom-install/archive/refs/heads/fix/install-safety.zip`
+  * macOS/Linux: `python3 -m pip install --user --upgrade --force-reinstall https://github.com/Akoi89/custom-install/archive/refs/heads/fix/install-safety.zip`
 
 To run the GUI:
 * Windows: `py -3 -m custominstall.gui`
@@ -76,7 +76,7 @@ SeedDB is checked in order of:
 ## custom-install-finalize
 custom-install-finalize installs a ticket, plus a seed if required. This is required for the title to appear and function.
 
-A title that already has a ticket keeps it. Since v1.8, if that ticket doesn't cover everything that was installed (an update that gained a manual, for example), a new one is added. That check hasn't been tried on a real 3DS yet.
+A title that already has a ticket keeps it. Since v1.8, if that ticket doesn't cover everything that was installed (an update that gained a manual, for example), a new one is added and the old one stays. If the check can't be done, it says so and skips the title, as 1.7 did.
 
 This can be built as most 3DS homebrew projects [with devkitARM](https://www.3dbrew.org/wiki/Setting_up_Development_Environment).
 
@@ -124,7 +124,7 @@ It makes a virtual environment in `build\standalone-venv`, installs cx_Freeze an
 - **WinError 1117 or other I/O errors while writing**: This points to a fault with the SD card or the card reader. Test the card (H2testw on Windows, F3 on macOS and Linux) and try another reader.
 - **"CIFINISH magic not found", or custom-install-finalize showing up as unknown homebrew**: The file system on the SD card is probably damaged, often from removing the card without ejecting it. Check the card, delete `cifinish.bin` from it, and run custom-install again.
 - **"0xc000007b" when starting ci-gui**: That's the original project's old 2.1 standalone build. Use this fork's standalone zip or the Python install instead.
-- **"The SD card was removed" when opening a title's manual**: One likely cause is an old ticket, from an earlier version of that title without a manual. Install the title again and run custom-install-finalize v1.8 or later, or install the CIA with FBI, which replaces the ticket. The v1.8 check hasn't been tried on a real 3DS yet.
+- **"The SD card was removed" when opening a title's manual**: One likely cause is an old ticket, from an earlier version of that title without a manual. Install the title again. The v2.1-fork4 zip puts finalize 1.7 on the card, so before you run it, replace `3ds/custom-install-finalize.3dsx` on the SD card with [version 1.8](https://github.com/Akoi89/custom-install/raw/fix/install-safety/custominstall/custom-install-finalize.3dsx). Or install the CIA with FBI instead.
 - **"Failed to finish ticket install: d8e08019" in custom-install-finalize**: I haven't confirmed the cause. One report links it to a game made only for the New 3DS being installed on an older model.
 
 ## License/Credits
